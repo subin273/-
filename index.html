@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>신나는 장단 모험 게임</title>
+<style>
+body { margin: 0; font-family: sans-serif; background: #f4efe2; overflow-x: hidden; user-select: none; }
+#top { height: 220px; background: linear-gradient(#9fd3ff, #dff2ff); position: relative; overflow: hidden; }
+#ground { position: absolute; bottom: 0; width: 100%; height: 60px; background: #7a5c3a; }
+
+/* 호랑이 애니메이션 */
+#tiger { position: absolute; left: 160px; bottom: 60px; font-size: 72px; z-index: 10; transition: transform 0.1s; }
+.jump { animation: tigerJump 0.6s cubic-bezier(0.25, 1, 0.5, 1); }
+@keyframes tigerJump {
+  0% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-110px) rotate(-10deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+/* 장애물 시스템 */
+.obstacle { position: absolute; bottom: 60px; font-size: 45px; width: 50px; text-align: center; }
+
+/* 노트 레인 및 판정선 */
+#notes { height: 200px; background: #efe3c7; border-top: 4px solid #555; border-bottom: 4px solid #555; position: relative; overflow: hidden; }
+#judgmentLine { position: absolute; left: 200px; top: 0; width: 4px; height: 100%; background: #ff3333; z-index: 5; }
+#judgmentCircle { position: absolute; left: 172px; top: 70px; width: 60px; height: 60px; border: 4px dashed #ff3333; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; color: #ff3333; z-index: 5; background: rgba(255,255,255,0.3); }
+
+/* 실제 장구 모양 노트 디테일 */
+.jnote { position: absolute; width: 80px; height: 60px; top: 70px; display: flex; align-items: center; justify-content: center; z-index: 4; }
+.janggu-body { position: relative; width: 50px; height: 30px; background: #cd853f; border-top: 2px solid #5b3a1d; border-bottom: 2px solid #5b3a1d; display: flex; justify-content: space-between; }
+.janggu-body::before, .janggu-body::after { content: ""; width: 8px; height: 46px; background: #f0d8a8; border: 2px solid #7b4f24; border-radius: 4px; position: absolute; top: -10px; }
+.janggu-body::before { left: -8px; } /* 궁편 */
+.janggu-body::after { right: -8px; } /* 채편 */
+
+/* 노트 타입별 타격 지점 강조 색상 */
+.jnote.gung .janggu-body::before { background: #ff5722; }
+.jnote.chae .janggu-body::after { background: #4caf50; }
+.jnote.deong .janggu-body::before { background: #ffeb3b; }
+.jnote.deong .janggu-body::after { background: #ffeb3b; }
+
+/* 판정 텍스트 */
+#judgTxt { position: absolute; left: 170px; top: 20px; font-size: 28px; font-weight: bold; width: 70px; text-align: center; text-shadow: 2px 2px 0 #fff; z-index: 6; }
+.perfect { color: #00cc44; }
+.good { color: #ff9900; }
+.miss { color: #cc0000; }
+
+/* 하단 장구 컨트롤러 */
+#jangguWrap { text-align: center; padding: 15px; background: #e0d5ba; }
+#janggu { display: inline-flex; align-items: center; gap: 20px; }
+.pad { width: 120px; height: 120px; border-radius: 50%; background: #f0d8a8; border: 5px solid #7b4f24; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; cursor: pointer; }
+.flash { box-shadow: 0 0 30px #ff3333; background: #fff3d6; }
+
+/* 상단 UI 정보 */
+#infoPanel { display: flex; justify-content: space-between; align-items: center; padding: 15px 30px; background: #fff3d6; border-bottom: 3px solid #8b6b3f; }
+#jangguInfo { text-align: left; }
+#jangdanTitle { font-size: 28px; font-weight: bold; color: #4a3b2c; }
+#jangdanPhrase { font-size: 20px; color: #7b5e43; margin-top: 4px; font-weight: bold; }
+#statusRight { text-align: right; }
+#score { font-size: 28px; font-weight: bold; color: #333; }
+#lifeBar { font-size: 20px; color: #cc0000; margin-top: 5px; }
+
+/* 게임오버 스크린 */
+#gameOverScreen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); color: #fff; z-index: 100; flex-direction: column; align-items: center; justify-content: center; font-family: sans-serif; }
+#gameOverScreen h1 { font-size: 60px; color: #ff3333; margin-bottom: 10px; }
+#gameOverScreen p { font-size: 28px; margin-bottom: 30px; }
+#restartBtn { padding: 15px 40px; font-size: 22px; font-weight: bold; background: #cd853f; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
+#restartBtn:hover { background: #b57332; }
+</style>
+</head>
+<body>
+
+<div id="infoPanel">
+  <div id="jangguInfo">
+    <div id="jangdanTitle">현재 장단: 세마치장단</div>
+    <div id="jangdanPhrase">말붙임새: 덩 덩 덕쿵덕</div>
+  </div>
+  <div id="statusRight">
+    <div id="score">점수: 0</div>
+    <div id="lifeBar">체력: ❤️❤️❤️❤️❤️</div>
+  </div>
+</div>
+
+<div id="top">
+  <div id="tiger">🐯</div>
+  <div id="ground"></div>
+</div>
+
+<div id="notes">
+  <div id="judgmentLine"></div>
+  <div id="judgmentCircle">◎</div>
+  <div id="judgTxt"></div>
+</div>
+
+<div id="jangguWrap">
+  <div id="janggu">
+    <div id="gung" class="pad">궁편<br>(◀ 방향키)</div>
+    <div style="font-size:60px">🥁</div>
+    <div id="chae" class="pad">채편<br>(▶ 방향키)</div>
+  </div>
+  <div style="margin-top:10px; font-weight: bold; font-size: 18px;">동시타(덩): SpaceBar</div>
+</div>
+
+<div id="gameOverScreen">
+  <h1>아쉽소, 게임 오버!</h1>
+  <p id="finalScore">최종 점수: 0점</p>
+  <button id="restartBtn" onclick="restartGame()">다시 도전하기</button>
+</div>
+
+<script>
+let score = 0;
+let maxLife = 5;
+let currentLife = maxLife;
+let isGameOver = false;
+
+const notesContainer = document.getElementById("notes");
+const topContainer = document.getElementById("top");
+const tiger = document.getElementById("tiger");
+const judgTxt = document.getElementById("judgTxt");
+
+// 타이머 및 인터벌 관리를 위한 변수들
+let stageInterval, noteGenInterval, moveIntervals = [], obstacleIntervals = [];
+
+function sound(freq) {
+  if (isGameOver) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.connect(g); g.connect(ctx.destination);
+  o.frequency.value = freq; g.gain.value = 0.15;
+  o.start(); o.stop(ctx.currentTime + 0.12);
+}
+
+function flash(id) {
+  if (isGameOver) return;
+  const e = document.getElementById(id);
+  e.classList.add("flash");
+  setTimeout(() => e.classList.remove("flash"), 100);
+}
+
+const stages = [
+  { name: "세마치장단", phrase: "덩 덩 덕쿵덕", pattern: ["deong", "deong", "chae", "gung", "chae"] },
+  { name: "굿거리장단", phrase: "덩 기덕 쿵 더러러러 쿵 기덕 쿵덕", pattern: ["deong", "chae", "gung", "deong", "gung", "chae", "gung", "chae"] },
+  { name: "자진모리장단", phrase: "덩 쿵 쿵 덕 쿵", pattern: ["deong", "gung", "gung", "chae", "gung"] }
+];
+
+let stageIndex = 0;
+let pattern = stages[stageIndex].pattern;
+let noteSpeed = 5;
+let idx = 0;
+
+// 체력 UI 업데이트 및 감점 함수
+function reduceLife() {
+  if (isGameOver) return;
+  currentLife--;
+  
+  // 하트 아이콘 개수로 체력 표현
+  document.getElementById("lifeBar").innerText = "체력: " + "❤️".repeat(currentLife) + "💔".repeat(maxLife - currentLife);
+  
+  if (currentLife <= 0) {
+    endGame();
+  }
+}
+
+// 게임 시작 및 리셋 기능 초기화
+function startGame() {
+  score = 0;
+  currentLife = maxLife;
+  isGameOver = false;
+  stageIndex = 0;
+  pattern = stages[stageIndex].pattern;
+  noteSpeed = 5;
+  idx = 0;
+
+  document.getElementById("score").innerText = "점수: 0";
+  document.getElementById("lifeBar").innerText = "체력: ❤️❤️❤️❤️❤️";
+  document.getElementById("jangdanTitle").innerText = "현재 장단: " + stages[stageIndex].name;
+  document.getElementById("jangdanPhrase").innerText = "말붙임새: " + stages[stageIndex].phrase;
+  document.getElementById("gameOverScreen").style.display = "none";
+  judgTxt.innerText = "";
+
+  // 15초 주기 스테이지 교체 인터벌
+  stageInterval = setInterval(() => {
+    stageIndex = (stageIndex + 1) % stages.length;
+    pattern = stages[stageIndex].pattern;
+    document.getElementById("jangdanTitle").innerText = "현재 장단: " + stages[stageIndex].name;
+    document.getElementById("jangdanPhrase").innerText = "말붙임새: " + stages[stageIndex].phrase;
+    noteSpeed = stageIndex === 2 ? 7 : 5;
+    idx = 0; 
+  }, 15000);
+
+  // 0.9초 주기 노트 생성 인터벌
+  noteGenInterval = setInterval(() => {
+    makeNote(pattern[idx]);
+    if(Math.random() > 0.4) {
+      makeObstacle();
+    }
+    idx = (idx + 1) % pattern.length;
+  }, 900);
+}
+
+// 노트 제작
+function makeNote(type) {
+  if (isGameOver) return;
+  const n = document.createElement("div");
+  n.className = `jnote ${type}`;
+  n.dataset.type = type;
+  n.dataset.hit = "false";
+
+  const body = document.createElement("div");
+  body.className = "janggu-body";
+  n.appendChild(body);
+
+  n.style.left = "1000px";
+  notesContainer.appendChild(n);
+
+  let x = 1000;
+  const mv = setInterval(() => {
+    if (isGameOver) { clearInterval(mv); return; }
+    x -= noteSpeed;
+    n.style.left = x + "px";
+
+    // 판정선 완전히 놓친 경우 (Miss) -> 체력 차감
+    if (x < 140 && n.dataset.hit === "false") {
+      n.dataset.hit = "true";
+      showJudgment("Miss");
+      reduceLife();
+    }
+
+    if (x < -100) {
+      clearInterval(mv);
+      n.remove();
+    }
+  }, 16);
+  moveIntervals.push(mv);
+}
+
+// 장애물 제작
+function makeObstacle() {
+  if (isGameOver) return;
+  const obs = document.createElement("div");
+  obs.className = "obstacle";
+  obs.innerText = Math.random() > 0.5 ? "🪨" : "🪵";
+  obs.style.left = "1000px";
+  topContainer.appendChild(obs);
+
+  let ox = 1000;
+  const omv = setInterval(() => {
+    if (isGameOver) { clearInterval(omv); return; }
+    ox -= noteSpeed;
+    obs.style.left = ox + "px";
+
+    // 호랑이 충돌 체크 -> 점프 안 하고 충돌하면 Miss 판정 및 체력 차감
+    if(ox > 150 && ox < 180) {
+      if(!tiger.classList.contains("jump")) {
+        tiger.style.transform = "scale(0.8) rotate(-20deg)";
+        setTimeout(() => { tiger.style.transform = "scale(1) rotate(0deg)"; }, 200);
+        showJudgment("Miss");
+        reduceLife();
+      }
+    }
+
+    if(ox < -50) {
+      clearInterval(omv);
+      obs.remove();
+    }
+  }, 16);
+  obstacleIntervals.push(omv);
+}
+
+function jump() {
+  if (isGameOver) return;
+  if (!tiger.classList.contains("jump")) {
+    tiger.classList.add("jump");
+    setTimeout(() => { tiger.classList.remove("jump"); }, 600);
+  }
+}
+
+function showJudgment(status) {
+  judgTxt.innerText = status;
+  judgTxt.className = status.toLowerCase();
+  judgTxt.style.transform = "scale(1.3)";
+  setTimeout(() => { judgTxt.style.transform = "scale(1)"; }, 100);
+}
+
+function hit(type) {
+  if (isGameOver) return;
+  document.querySelectorAll(".jnote").forEach(n => {
+    if (n.dataset.hit === "true") return;
+    
+    const x = parseInt(n.style.left);
+    const targetX = 160; 
+    const diff = Math.abs(x - targetX);
+
+    if (diff < 60 && n.dataset.type === type) {
+      n.dataset.hit = "true";
+      clearInterval(n.mv);
+      n.remove();
+
+      if (diff <= 15) {
+        score += 20;
+        showJudgment("Perfect");
+        jump();
+      } else {
+        score += 10;
+        showJudgment("Good");
+        jump();
+      }
+      document.getElementById("score").innerText = "점수: " + score;
+    }
+  });
+}
+
+// 게임 종료 처리 함수
+function endGame() {
+  isGameOver = true;
+  clearInterval(stageInterval);
+  clearInterval(noteGenInterval);
+  
+  // 돌고 있는 모든 노트, 장애물 타이머 정지
+  moveIntervals.forEach(clearInterval);
+  obstacleIntervals.forEach(clearInterval);
+  moveIntervals = [];
+  obstacleIntervals = [];
+
+  // 화면에 남은 노트와 장애물 전부 삭제
+  document.querySelectorAll(".jnote").forEach(n => n.remove());
+  document.querySelectorAll(".obstacle").forEach(o => o.remove());
+
+  // 게임오버 화면 연출
+  document.getElementById("finalScore").innerText = `최종 점수: ${score}점`;
+  document.getElementById("gameOverScreen").style.display = "flex";
+}
+
+// 재시작 함수
+function restartGame() {
+  startGame();
+}
+
+// 키보드 컨트롤러 이벤트
+document.addEventListener("keydown", e => {
+  if (isGameOver) return;
+  if (e.key === "ArrowLeft") { flash("gung"); sound(180); hit("gung"); }
+  if (e.key === "ArrowRight") { flash("chae"); sound(350); hit("chae"); }
+  if (e.code === "Space") {
+    e.preventDefault();
+    flash("gung"); flash("chae"); sound(130); hit("deong");
+  }
+});
+
+// 최초 게임 실행
+startGame();
+</script>
+</body>
+</html>
